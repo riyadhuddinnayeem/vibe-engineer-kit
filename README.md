@@ -27,6 +27,7 @@ Built for **vibe coders and full-stack builders** who prompt casually (in Englis
 | [`ui-craft-anti-slop`](./.agents/skills/ui-craft-anti-slop/SKILL.md) | **Frontend:** Executive UI/UX design craft | New pages, dashboards, components, visual polish |
 | [`docs-latex-pdf-studio`](./.agents/skills/docs-latex-pdf-studio/SKILL.md) | **Docs:** English/Bangla LaTeX, PDF, charts, Office | Academic docs, PDFs, `.docx`/`.xlsx`/`.pptx` |
 | [`templates/`](./templates/) | Starter templates & helper prompts | `CODEBASE_MAP.template.md`, `PROGRESS.template.md`, `PROMPTS.md` |
+| [`cursor-rules/`](./cursor-rules/) | Optional Cursor global rule | [`caveman.mdc`](./cursor-rules/caveman.mdc) — terse communication mode |
 | [`scripts/`](./scripts/) | Safe 1-command installers (with auto-backup) | `install.sh` (macOS/Linux), `install.ps1` (Windows), `uninstall.sh` |
 
 Read [`OVERVIEW.md`](./OVERVIEW.md) for the full architecture diagram and token-savings breakdown.
@@ -48,6 +49,8 @@ vibe-engineer-kit/
 │       ├── vps-security-hardening/SKILL.md        # Public-VPS & OWASP security baseline
 │       ├── ui-craft-anti-slop/SKILL.md            # Executive frontend craft & anti-slop rules
 │       └── docs-latex-pdf-studio/SKILL.md         # English/Bangla LaTeX, PDF, charts, Office
+├── cursor-rules/
+│   └── caveman.mdc                                # Optional Cursor global terse-communication rule
 ├── templates/
 │   ├── CODEBASE_MAP.template.md                   # Compact <120-line workspace index template
 │   ├── PROGRESS.template.md                       # Cross-chat milestone memory template
@@ -92,6 +95,12 @@ chmod +x scripts/install.sh
 Copy just these two items from the unzipped folder directly into the root of your Antigravity workspace:
 - `AGENTS.md`
 - `.agents/` *(contains all 5 skills inside `.agents/skills/`)*
+
+### Optional: Cursor Global Rule
+```bash
+mkdir -p ~/.cursor/rules
+cp cursor-rules/caveman.mdc ~/.cursor/rules/
+```
 
 ---
 

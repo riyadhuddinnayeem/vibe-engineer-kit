@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.0] - 2026-12-06
+### Added
+- Optional Cursor global rule under `cursor-rules/caveman.mdc` (terse communication mode with auto-clarity override for security warnings and irreversible actions).
+- Documented `cursor-rules/` structure and install command in `README.md`.
+
 ## [1.0.0] - 2026-12-04
 ### Added
 - Core always-on rule and auto-router (`AGENTS.md`) with Zero-Loss Vibe Decoding (English/Bangla/Banglish), Map-First context, active `PROGRESS.md` pickup, anti-hallucination, 3-strike anti-loop, and lean replies with safety override.
