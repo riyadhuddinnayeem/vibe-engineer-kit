@@ -31,6 +31,6 @@ jobs:
       - name: Run 4-Stage RSI Cloud Evolver
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 .github/automation/cloud_evolver.py
