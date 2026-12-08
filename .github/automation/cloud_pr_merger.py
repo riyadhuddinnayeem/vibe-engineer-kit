@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -54,18 +55,38 @@ def call_gemini(system_prompt: str, user_prompt: str) -> dict:
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
     }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")[:500]
-        raise RuntimeError(f"Gemini API HTTP {exc.code}: {err_body}") from exc
+    last_err = None
+    body = None
+    for attempt in range(4):
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+                break
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:500]
+            last_err = RuntimeError(f"Gemini API HTTP {exc.code}: {err_body}")
+            if exc.code in (429, 500, 502, 503, 504) and attempt < 3:
+                wait_s = [5, 15, 30][attempt]
+                print(f"Transient Gemini HTTP {exc.code}; retrying in {wait_s}s (attempt {attempt + 1}/4)...")
+                time.sleep(wait_s)
+                continue
+            raise last_err from exc
+        except urllib.error.URLError as exc:
+            last_err = RuntimeError(f"Gemini API network error: {exc}")
+            if attempt < 3:
+                wait_s = [5, 15, 30][attempt]
+                print(f"Transient network error; retrying in {wait_s}s (attempt {attempt + 1}/4)...")
+                time.sleep(wait_s)
+                continue
+            raise last_err from exc
+    if body is None:
+        raise last_err or RuntimeError("Gemini API call failed after retries.")
 
     text = body["candidates"][0]["content"]["parts"][0]["text"].strip()
     if text.startswith("```"):
