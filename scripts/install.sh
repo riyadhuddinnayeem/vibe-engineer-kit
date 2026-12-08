@@ -6,7 +6,7 @@ set -euo pipefail
 #   ./scripts/install.sh /path/to/your/workspace
 #   ./scripts/install.sh --with-templates /path/to/your/workspace
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KIT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WITH_TEMPLATES=false
 TARGET_DIR=""
@@ -43,17 +43,40 @@ if [ ! -d "$TARGET_DIR" ]; then
 fi
 
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
+
+# Pre-flight write permission check on target directory and .agents if present
+if [ ! -w "$TARGET_DIR" ]; then
+  echo "Error: Target directory is not writable: $TARGET_DIR"
+  exit 1
+fi
+
+AGENTS_SUBDIR="$TARGET_DIR/.agents"
+if [ -d "$AGENTS_SUBDIR" ] && [ ! -w "$AGENTS_SUBDIR" ]; then
+  echo "Error: Target .agents directory is not writable: $AGENTS_SUBDIR"
+  exit 1
+fi
+
 TS="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$TARGET_DIR/.agents/.backup-vibe-kit-$TS"
 BACKED_UP=false
+
+# Track manifests for summary reporting
+UPDATED_FILES=()
+CREATED_FILES=()
 
 backup_if_exists() {
   local src="$1"
   local rel="$2"
   if [ -e "$src" ]; then
     mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
-    mv "$src" "$BACKUP_DIR/$rel"
+    if ! mv "$src" "$BACKUP_DIR/$rel"; then
+      echo "Error: Failed to move existing file to backup: $src"
+      exit 1
+    fi
     BACKED_UP=true
+    UPDATED_FILES+=("$rel")
+  else
+    CREATED_FILES+=("$rel")
   fi
 }
 
@@ -65,40 +88,52 @@ cp "$KIT_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md"
 
 # 2. Back up and install all 5 modular skills
 mkdir -p "$TARGET_DIR/.agents/skills"
-SKILLS=(
-  "vps-quick-fix"
-  "vps-full-stack-architect"
-  "vps-security-hardening"
-  "ui-craft-anti-slop"
-  "docs-latex-pdf-studio"
-)
+SKILLS_LIST="vps-quick-fix vps-full-stack-architect vps-security-hardening ui-craft-anti-slop docs-latex-pdf-studio"
 
-for skill in "${SKILLS[@]}"; do
+for skill in $SKILLS_LIST; do
   backup_if_exists "$TARGET_DIR/.agents/skills/$skill" "skills/$skill"
   cp -R "$KIT_ROOT/.agents/skills/$skill" "$TARGET_DIR/.agents/skills/$skill"
 done
 
-# 3. Optional starter templates
-if [ "$WITH_TEMPLATES" = true ] && [ ! -f "$TARGET_DIR/CODEBASE_MAP.md" ]; then
+# Ensure executable bit propagation on scripts directory if present in target workspace
+if [ -d "$TARGET_DIR/scripts" ]; then
+  find "$TARGET_DIR/scripts" -type f -name "*.sh" -exec chmod +x {} \;
+fi
+
+if [ "$WITH_TEMPLATES" = true ] && [ ! -e "$TARGET_DIR/CODEBASE_MAP.md" ]; then
   cp "$KIT_ROOT/templates/CODEBASE_MAP.template.md" "$TARGET_DIR/CODEBASE_MAP.md"
-  echo "Created starter CODEBASE_MAP.md (edit or ask Antigravity to populate it)."
+  CREATED_FILES+=("CODEBASE_MAP.md")
+  echo "Created starter CODEBASE_MAP.md"
 fi
 
 echo ""
 echo "=== Installation Complete ==="
-echo "Installed: $TARGET_DIR/AGENTS.md"
-echo "Installed 5 skills in: $TARGET_DIR/.agents/skills/"
-for skill in "${SKILLS[@]}"; do
-  echo "  - $skill"
-done
+echo "Installed AGENTS.md and modular skills into $TARGET_DIR"
+
+echo ""
+echo "Manifest Summary:"
+if [ ${#CREATED_FILES[@]} -gt 0 ]; then
+  echo "  Newly Created Components:"
+  for f in "${CREATED_FILES[@]}"; do
+    echo "    - $f"
+  done
+fi
+
+if [ ${#UPDATED_FILES[@]} -gt 0 ]; then
+  echo "  Updated / Replaced Components:"
+  for f in "${UPDATED_FILES[@]}"; do
+    echo "    - $f"
+  done
+fi
 
 if [ "$BACKED_UP" = true ]; then
-  echo "Previous conflicting files were safely backed up to:"
+  echo ""
+  echo "Previous conflicting files backed up to:"
   echo "  $BACKUP_DIR"
+  echo "Rollback Instructions:"
+  echo "  To revert, restore items from the backup directory above into $TARGET_DIR."
 fi
 
 echo ""
 echo "Next steps:"
-echo "  1. Open a brand-new chat (+) in Antigravity IDE inside this workspace."
-echo "  2. Run the CODEBASE_MAP.md generator prompt from templates/PROMPTS.md."
-echo "  3. Disable unused IDE plugins & MCP servers to maximize token savings."
+echo "  1. Open a brand-new chat (+) in Antigravity IDE."
