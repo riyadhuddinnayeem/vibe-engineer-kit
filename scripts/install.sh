@@ -63,42 +63,23 @@ echo "Installing Vibe Engineer Kit into: $TARGET_DIR"
 backup_if_exists "$TARGET_DIR/AGENTS.md" "AGENTS.md"
 cp "$KIT_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md"
 
-# 2. Back up and install all 5 modular skills
+# 2. Back up and install all 5 modular skills using portable space-delimited string
 mkdir -p "$TARGET_DIR/.agents/skills"
-SKILLS=(
-  "vps-quick-fix"
-  "vps-full-stack-architect"
-  "vps-security-hardening"
-  "ui-craft-anti-slop"
-  "docs-latex-pdf-studio"
-)
+SKILLS="vps-quick-fix vps-full-stack-architect vps-security-hardening ui-craft-anti-slop docs-latex-pdf-studio"
 
-for skill in "${SKILLS[@]}"; do
+for skill in $SKILLS; do
   backup_if_exists "$TARGET_DIR/.agents/skills/$skill" "skills/$skill"
   cp -R "$KIT_ROOT/.agents/skills/$skill" "$TARGET_DIR/.agents/skills/$skill"
 done
 
-# 3. Optional starter templates
 if [ "$WITH_TEMPLATES" = true ] && [ ! -f "$TARGET_DIR/CODEBASE_MAP.md" ]; then
   cp "$KIT_ROOT/templates/CODEBASE_MAP.template.md" "$TARGET_DIR/CODEBASE_MAP.md"
-  echo "Created starter CODEBASE_MAP.md (edit or ask Antigravity to populate it)."
+  echo "Created starter CODEBASE_MAP.md"
 fi
 
 echo ""
 echo "=== Installation Complete ==="
-echo "Installed: $TARGET_DIR/AGENTS.md"
-echo "Installed 5 skills in: $TARGET_DIR/.agents/skills/"
-for skill in "${SKILLS[@]}"; do
-  echo "  - $skill"
-done
-
+echo "Installed AGENTS.md and 5 modular skills into $TARGET_DIR"
 if [ "$BACKED_UP" = true ]; then
-  echo "Previous conflicting files were safely backed up to:"
-  echo "  $BACKUP_DIR"
+  echo "Previous conflicting files backed up to: $BACKUP_DIR"
 fi
-
-echo ""
-echo "Next steps:"
-echo "  1. Open a brand-new chat (+) in Antigravity IDE inside this workspace."
-echo "  2. Run the CODEBASE_MAP.md generator prompt from templates/PROMPTS.md."
-echo "  3. Disable unused IDE plugins & MCP servers to maximize token savings."
