@@ -79,17 +79,20 @@ try {
     }
 
     Write-Host ""
-    Write-Host "=== Installation Complete ===" -ForegroundColor Green
-    Write-Host "Installed AGENTS.md and 5 modular skills into $TargetDir"
     if ($BackedUp) {
-        Write-Host "Previous conflicting files backed up to: $BackupDir" -ForegroundColor Yellow
+        Write-Host "=== Backup & Restore Notice ===" -ForegroundColor Yellow
+        Write-Host "Existing kit files were detected and securely backed up prior to installation." -ForegroundColor Yellow
+        Write-Host "Backup Directory: \"$BackupDir\"" -ForegroundColor Yellow
+        Write-Host ""
+        Write-Host "To restore backed-up files, run:" -ForegroundColor Yellow
+        Write-Host "  Copy-Item -Path \"$BackupDir\*\" -Destination \"$TargetDir\" -Recurse -Force" -ForegroundColor Cyan
+        Write-Host "===============================" -ForegroundColor Yellow
+        Write-Host ""
     }
-    Write-Host ""
-    Write-Host "Next steps:"
-    Write-Host "  1. Open a brand-new chat (+) in Antigravity IDE."
-    exit 0
+
+    Write-Host "Successfully installed Vibe Engineer Kit into $TargetDir" -ForegroundColor Green
 }
 catch {
-    Write-Error $_.Exception.Message
+    Write-Error "Installation failed: $_"
     exit 1
 }

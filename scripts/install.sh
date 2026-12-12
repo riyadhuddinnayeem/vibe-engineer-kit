@@ -67,7 +67,8 @@ cp "$KIT_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md"
 mkdir -p "$TARGET_DIR/.agents/skills"
 SKILLS="vps-quick-fix vps-full-stack-architect vps-security-hardening ui-craft-anti-slop docs-latex-pdf-studio"
 
-for skill in $SKILLS; do
+for skill in $SKILLS;
+do
   backup_if_exists "$TARGET_DIR/.agents/skills/$skill" "skills/$skill"
   cp -R "$KIT_ROOT/.agents/skills/$skill" "$TARGET_DIR/.agents/skills/$skill"
 done
@@ -78,8 +79,15 @@ if [ "$WITH_TEMPLATES" = true ] && [ ! -f "$TARGET_DIR/CODEBASE_MAP.md" ]; then
 fi
 
 echo ""
-echo "=== Installation Complete ==="
-echo "Installed AGENTS.md and 5 modular skills into $TARGET_DIR"
 if [ "$BACKED_UP" = true ]; then
-  echo "Previous conflicting files backed up to: $BACKUP_DIR"
+  echo "=== Backup & Restore Notice ==="
+  echo "Existing kit files were detected and securely backed up prior to installation."
+  echo "Backup Directory: \"$BACKUP_DIR\""
+  echo ""
+  echo "To restore backed-up files, run:"
+  echo "  cp -R \"$BACKUP_DIR/\"* \"$TARGET_DIR/\""
+  echo "==============================="
+  echo ""
 fi
+
+echo "Successfully installed Vibe Engineer Kit into $TARGET_DIR"
