@@ -73,24 +73,31 @@ try {
         Copy-Item -Path (Join-Path $KitRoot ".agents\skills\$skill") -Destination $DestSkill -Recurse -Force
     }
 
+    # 3. Optional cursor-rules/ synchronization
+    $CursorRulesKit = Join-Path $KitRoot "cursor-rules"
+    if (Test-Path $CursorRulesKit) {
+        $CursorRulesTarget = Join-Path $TargetDir ".cursor\rules"
+        if (-not (Test-Path $CursorRulesTarget)) {
+            New-Item -ItemType Directory -Force -Path $CursorRulesTarget | Out-Null
+        }
+        $RuleFiles = Get-ChildItem -Path $CursorRulesKit -File
+        foreach ($rule in $RuleFiles) {
+            $DestRule = Join-Path $CursorRulesTarget $rule.Name
+            Backup-IfExists -SourcePath $DestRule -RelativeName "cursor-rules\$($rule.Name)"
+            Copy-Item -Path $rule.FullName -Destination $DestRule -Force
+        }
+    }
+
     if ($WithTemplates -and -not (Test-Path (Join-Path $TargetDir "CODEBASE_MAP.md"))) {
         Copy-Item -Path (Join-Path $KitRoot "templates\CODEBASE_MAP.template.md") -Destination (Join-Path $TargetDir "CODEBASE_MAP.md")
         Write-Host "Created starter CODEBASE_MAP.md" -ForegroundColor Yellow
     }
 
-    Write-Host ""
     if ($BackedUp) {
-        Write-Host "=== Backup & Restore Notice ===" -ForegroundColor Yellow
-        Write-Host "Existing kit files were detected and securely backed up prior to installation." -ForegroundColor Yellow
-        Write-Host "Backup Directory: \"$BackupDir\"" -ForegroundColor Yellow
-        Write-Host ""
-        Write-Host "To restore backed-up files, run:" -ForegroundColor Yellow
-        Write-Host "  Copy-Item -Path \"$BackupDir\*\" -Destination \"$TargetDir\" -Recurse -Force" -ForegroundColor Cyan
-        Write-Host "===============================" -ForegroundColor Yellow
-        Write-Host ""
+        Write-Host "Existing files backed up safely to: $BackupDir" -ForegroundColor Yellow
     }
 
-    Write-Host "Successfully installed Vibe Engineer Kit into $TargetDir" -ForegroundColor Green
+    Write-Host "Installation complete! Vibe Engineer Kit is ready." -ForegroundColor Green
 }
 catch {
     Write-Error "Installation failed: $_"

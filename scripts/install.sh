@@ -73,21 +73,26 @@ do
   cp -R "$KIT_ROOT/.agents/skills/$skill" "$TARGET_DIR/.agents/skills/$skill"
 done
 
+# 3. Back up and sync optional cursor-rules/ if present in kit root
+if [ -d "$KIT_ROOT/cursor-rules" ]; then
+  mkdir -p "$TARGET_DIR/.cursor/rules"
+  for rule_file in "$KIT_ROOT/cursor-rules"/*;
+  do
+    if [ -f "$rule_file" ]; then
+      fname="$(basename "$rule_file")"
+      backup_if_exists "$TARGET_DIR/.cursor/rules/$fname" "cursor-rules/$fname"
+      cp "$rule_file" "$TARGET_DIR/.cursor/rules/$fname"
+    fi
+  done
+fi
+
 if [ "$WITH_TEMPLATES" = true ] && [ ! -f "$TARGET_DIR/CODEBASE_MAP.md" ]; then
   cp "$KIT_ROOT/templates/CODEBASE_MAP.template.md" "$TARGET_DIR/CODEBASE_MAP.md"
   echo "Created starter CODEBASE_MAP.md"
 fi
 
-echo ""
 if [ "$BACKED_UP" = true ]; then
-  echo "=== Backup & Restore Notice ==="
-  echo "Existing kit files were detected and securely backed up prior to installation."
-  echo "Backup Directory: \"$BACKUP_DIR\""
-  echo ""
-  echo "To restore backed-up files, run:"
-  echo "  cp -R \"$BACKUP_DIR/\"* \"$TARGET_DIR/\""
-  echo "==============================="
-  echo ""
+  echo "Existing files backed up safely to: $BACKUP_DIR"
 fi
 
-echo "Successfully installed Vibe Engineer Kit into $TARGET_DIR"
+echo "Installation complete! Vibe Engineer Kit is ready."
