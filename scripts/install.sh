@@ -37,8 +37,9 @@ fi
 # Expand leading tilde if provided
 TARGET_DIR="${TARGET_DIR/#\~/$HOME}"
 
+# Robust target validation supporting absolute and relative paths
 if [ ! -d "$TARGET_DIR" ]; then
-  echo "Error: Target directory does not exist: $TARGET_DIR"
+  echo "Error: Target directory does not exist or is not a directory: $TARGET_DIR"
   exit 1
 fi
 
@@ -54,6 +55,7 @@ backup_if_exists() {
     mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
     mv "$src" "$BACKUP_DIR/$rel"
     BACKED_UP=true
+    echo "  [backed up] Existing '$rel' safely moved to $BACKUP_DIR/$rel"
   fi
 }
 
@@ -79,20 +81,29 @@ if [ -d "$KIT_ROOT/cursor-rules" ]; then
   for rule_file in "$KIT_ROOT/cursor-rules"/*;
   do
     if [ -f "$rule_file" ]; then
-      fname="$(basename "$rule_file")"
-      backup_if_exists "$TARGET_DIR/.cursor/rules/$fname" "cursor-rules/$fname"
-      cp "$rule_file" "$TARGET_DIR/.cursor/rules/$fname"
+      rname="$(basename "$rule_file")"
+      backup_if_exists "$TARGET_DIR/.cursor/rules/$rname" "cursor-rules/$rname"
+      cp "$rule_file" "$TARGET_DIR/.cursor/rules/$rname"
     fi
   done
 fi
 
-if [ "$WITH_TEMPLATES" = true ] && [ ! -f "$TARGET_DIR/CODEBASE_MAP.md" ]; then
-  cp "$KIT_ROOT/templates/CODEBASE_MAP.template.md" "$TARGET_DIR/CODEBASE_MAP.md"
-  echo "Created starter CODEBASE_MAP.md"
+# 4. Optional templates synchronization
+if [ "$WITH_TEMPLATES" = true ]; then
+  if [ ! -f "$TARGET_DIR/CODEBASE_MAP.md" ] && [ -f "$KIT_ROOT/templates/CODEBASE_MAP.template.md" ]; then
+    cp "$KIT_ROOT/templates/CODEBASE_MAP.template.md" "$TARGET_DIR/CODEBASE_MAP.md"
+    echo "Installed CODEBASE_MAP.md from template."
+  fi
+  if [ ! -f "$TARGET_DIR/PROGRESS.md" ] && [ -f "$KIT_ROOT/templates/PROGRESS.template.md" ]; then
+    cp "$KIT_ROOT/templates/PROGRESS.template.md" "$TARGET_DIR/PROGRESS.md"
+    echo "Installed PROGRESS.md from template."
+  fi
 fi
 
 if [ "$BACKED_UP" = true ]; then
-  echo "Existing files backed up safely to: $BACKUP_DIR"
+  echo ""
+  echo "✅ Pre-existing files backed up successfully to:"
+  echo "   $BACKUP_DIR"
 fi
 
-echo "Installation complete! Vibe Engineer Kit is ready."
+echo "✨ Vibe Engineer Kit installed successfully into $TARGET_DIR!"
