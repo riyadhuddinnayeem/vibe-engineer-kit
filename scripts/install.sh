@@ -3,12 +3,12 @@ set -euo pipefail
 
 # Vibe Engineer Kit — Safe Installer for Antigravity IDE & AGENTS.md Workspaces
 # Usage:
-#   ./scripts/install.sh /path/to/your/workspace
-#   ./scripts/install.sh --with-templates /path/to/your/workspace
+#   ./scripts/install.sh [--dry-run] [--with-templates] /path/to/your/workspace
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 KIT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WITH_TEMPLATES=false
+DRY_RUN=false
 TARGET_DIR=""
 
 for arg in "$@"; do
@@ -16,10 +16,14 @@ for arg in "$@"; do
     --with-templates)
       WITH_TEMPLATES=true
       ;;
+    --dry-run)
+      DRY_RUN=true
+      ;;
     -h|--help)
-      echo "Usage: $0 [--with-templates] <target-workspace-dir>"
+      echo "Usage: $0 [--dry-run] [--with-templates] <target-workspace-dir>"
       echo ""
       echo "Options:"
+      echo "  --dry-run          Simulate installation and preview changes without modifying files."
       echo "  --with-templates   Also copy CODEBASE_MAP.template.md if CODEBASE_MAP.md does not exist."
       echo "  -h, --help         Show this help message."
       exit 0
@@ -44,6 +48,22 @@ if [ ! -d "$TARGET_DIR" ]; then
 fi
 
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
+
+# Pre-flight write permission validation
+TEST_PERM_DIR="$TARGET_DIR/.agents"
+if [ ! -d "$TEST_PERM_DIR" ]; then
+  if ! mkdir -p "$TEST_PERM_DIR" 2>/dev/null; then
+    echo "Error: Target directory is not writable (permission denied): $TARGET_DIR"
+    exit 1
+  fi
+  rmdir "$TEST_PERM_DIR" 2>/dev/null || true
+else
+  if [ ! -w "$TEST_PERM_DIR" ]; then
+    echo "Error: Target directory or .agents subfolder is not writable (permission denied): $TARGET_DIR"
+    exit 1
+  fi
+fi
+
 TS="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$TARGET_DIR/.agents/.backup-vibe-kit-$TS"
 BACKED_UP=false
@@ -52,58 +72,97 @@ backup_if_exists() {
   local src="$1"
   local rel="$2"
   if [ -e "$src" ]; then
-    mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
-    mv "$src" "$BACKUP_DIR/$rel"
-    BACKED_UP=true
-    echo "  [backed up] Existing '$rel' safely moved to $BACKUP_DIR/$rel"
+    if [ "$DRY_RUN" = true ]; then
+      echo "  [dry-run] Would back up existing '$rel' to $BACKUP_DIR/$rel"
+    else
+      mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
+      mv "$src" "$BACKUP_DIR/$rel"
+      BACKED_UP=true
+      echo "  [backed up] Existing '$rel' safely moved to $BACKUP_DIR/$rel"
+    fi
   fi
 }
 
-echo "Installing Vibe Engineer Kit into: $TARGET_DIR"
+if [ "$DRY_RUN" = true ]; then
+  echo "[DRY RUN MODE] Simulating installation into: $TARGET_DIR"
+else
+  echo "Installing Vibe Engineer Kit into: $TARGET_DIR"
+fi
 
 # 1. Back up and install AGENTS.md
 backup_if_exists "$TARGET_DIR/AGENTS.md" "AGENTS.md"
-cp "$KIT_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md"
+if [ "$DRY_RUN" = true ]; then
+  echo "  [dry-run] Would copy AGENTS.md -> $TARGET_DIR/AGENTS.md"
+else
+  cp "$KIT_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md"
+fi
 
-# 2. Back up and install all 5 modular skills using portable space-delimited string
-mkdir -p "$TARGET_DIR/.agents/skills"
+# 2. Back up and install all 5 modular skills
+if [ "$DRY_RUN" != true ]; then
+  mkdir -p "$TARGET_DIR/.agents/skills"
+fi
 SKILLS="vps-quick-fix vps-full-stack-architect vps-security-hardening ui-craft-anti-slop docs-latex-pdf-studio"
 
 for skill in $SKILLS;
 do
   backup_if_exists "$TARGET_DIR/.agents/skills/$skill" "skills/$skill"
-  cp -R "$KIT_ROOT/.agents/skills/$skill" "$TARGET_DIR/.agents/skills/$skill"
+  if [ "$DRY_RUN" = true ]; then
+    echo "  [dry-run] Would copy skill $skill -> $TARGET_DIR/.agents/skills/$skill"
+  else
+    cp -R "$KIT_ROOT/.agents/skills/$skill" "$TARGET_DIR/.agents/skills/$skill"
+  fi
 done
 
 # 3. Back up and sync optional cursor-rules/ if present in kit root
 if [ -d "$KIT_ROOT/cursor-rules" ]; then
-  mkdir -p "$TARGET_DIR/.cursor/rules"
+  if [ "$DRY_RUN" != true ]; then
+    mkdir -p "$TARGET_DIR/.cursor/rules"
+  fi
   for rule_file in "$KIT_ROOT/cursor-rules"/*;
   do
     if [ -f "$rule_file" ]; then
-      rname="$(basename "$rule_file")"
-      backup_if_exists "$TARGET_DIR/.cursor/rules/$rname" "cursor-rules/$rname"
-      cp "$rule_file" "$TARGET_DIR/.cursor/rules/$rname"
+      fname="$(basename "$rule_file")"
+      backup_if_exists "$TARGET_DIR/.cursor/rules/$fname" ".cursor/rules/$fname"
+      if [ "$DRY_RUN" = true ]; then
+        echo "  [dry-run] Would copy rule $fname -> $TARGET_DIR/.cursor/rules/$fname"
+      else
+        cp "$rule_file" "$TARGET_DIR/.cursor/rules/$fname"
+      fi
     fi
   done
 fi
 
 # 4. Optional templates synchronization
-if [ "$WITH_TEMPLATES" = true ]; then
-  if [ ! -f "$TARGET_DIR/CODEBASE_MAP.md" ] && [ -f "$KIT_ROOT/templates/CODEBASE_MAP.template.md" ]; then
-    cp "$KIT_ROOT/templates/CODEBASE_MAP.template.md" "$TARGET_DIR/CODEBASE_MAP.md"
-    echo "Installed CODEBASE_MAP.md from template."
-  fi
-  if [ ! -f "$TARGET_DIR/PROGRESS.md" ] && [ -f "$KIT_ROOT/templates/PROGRESS.template.md" ]; then
-    cp "$KIT_ROOT/templates/PROGRESS.template.md" "$TARGET_DIR/PROGRESS.md"
-    echo "Installed PROGRESS.md from template."
-  fi
+if [ "$WITH_TEMPLATES" = true ] && [ -d "$KIT_ROOT/templates" ]; then
+  for tpl in "$KIT_ROOT/templates"/*;
+  do
+    if [ -f "$tpl" ]; then
+      tname="$(basename "$tpl")"
+      target_name="${tname//.template/}"
+      target_path="$TARGET_DIR/$target_name"
+      if [ ! -e "$target_path" ]; then
+        if [ "$DRY_RUN" = true ]; then
+          echo "  [dry-run] Would initialize template $tname -> $target_path"
+        else
+          cp "$tpl" "$target_path"
+          echo "  [initialized] Template created: $target_name"
+        fi
+      else
+        if [ "$DRY_RUN" = true ]; then
+          echo "  [dry-run] Would skip existing template target: $target_name"
+        else
+          echo "  [skipped] $target_name already exists; left untouched."
+        fi
+      fi
+    fi
+  done
 fi
 
-if [ "$BACKED_UP" = true ]; then
-  echo ""
-  echo "✅ Pre-existing files backed up successfully to:"
-  echo "   $BACKUP_DIR"
+if [ "$DRY_RUN" = true ]; then
+  echo "[DRY RUN COMPLETE] No changes were made to $TARGET_DIR."
+else
+  echo "Vibe Engineer Kit installation successfully completed!"
+  if [ "$BACKED_UP" = true ]; then
+    echo "Previous workspace files were safely backed up to: $BACKUP_DIR"
+  fi
 fi
-
-echo "✨ Vibe Engineer Kit installed successfully into $TARGET_DIR!"
