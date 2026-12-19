@@ -23,7 +23,7 @@ for arg in "$@"; do
       echo "Usage: $0 [--dry-run] [--with-templates] <target-workspace-dir>"
       echo ""
       echo "Options:"
-      echo "  --dry-run          Simulate installation and preview changes without modifying files."
+      echo "  --dry-run          Simulate installation, pre-scan conflicts, and preview changes without modifying files."
       echo "  --with-templates   Also copy CODEBASE_MAP.template.md if CODEBASE_MAP.md does not exist."
       echo "  -h, --help         Show this help message."
       exit 0
@@ -32,6 +32,7 @@ for arg in "$@"; do
       TARGET_DIR="$arg"
       ;;
   esac
+
 done
 
 if [ -z "$TARGET_DIR" ]; then
@@ -68,101 +69,108 @@ TS="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$TARGET_DIR/.agents/.backup-vibe-kit-$TS"
 BACKED_UP=false
 
-backup_if_exists() {
-  local src="$1"
-  local rel="$2"
-  if [ -e "$src" ]; then
-    if [ "$DRY_RUN" = true ]; then
-      echo "  [dry-run] Would back up existing '$rel' to $BACKUP_DIR/$rel"
-    else
-      mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
-      mv "$src" "$BACKUP_DIR/$rel"
-      BACKED_UP=true
-      echo "  [backed up] Existing '$rel' safely moved to $BACKUP_DIR/$rel"
-    fi
+# Pre-scan list of candidate installation items
+# Format: source_path|relative_destination_path
+CANDIDATES=(
+  "$KIT_ROOT/AGENTS.md|AGENTS.md"
+  "$KIT_ROOT/.agents/skills/vps-quick-fix/SKILL.md|.agents/skills/vps-quick-fix/SKILL.md"
+  "$KIT_ROOT/.agents/skills/vps-full-stack-architect/SKILL.md|.agents/skills/vps-full-stack-architect/SKILL.md"
+  "$KIT_ROOT/.agents/skills/vps-security-hardening/SKILL.md|.agents/skills/vps-security-hardening/SKILL.md"
+  "$KIT_ROOT/.agents/skills/ui-craft-anti-slop/SKILL.md|.agents/skills/ui-craft-anti-slop/SKILL.md"
+  "$KIT_ROOT/.agents/skills/docs-latex-pdf-studio/SKILL.md|.agents/skills/docs-latex-pdf-studio/SKILL.md"
+)
+
+if [ "$WITH_TEMPLATES" = true ]; then
+  CANDIDATES+=("$KIT_ROOT/templates/CODEBASE_MAP.template.md|CODEBASE_MAP.template.md")
+fi
+
+echo "=================================================="
+echo " Vibe Engineer Kit — Pre-Installation Conflict Manifest"
+echo "=================================================="
+echo "Target Workspace: $TARGET_DIR"
+echo "Execution Mode:   $( [ "$DRY_RUN" = true ] && echo "DRY-RUN (Simulated)" || echo "LIVE INSTALL" )"
+echo "--------------------------------------------------"
+
+CONFLICT_COUNT=0
+NEW_COUNT=0
+
+for item in "${CANDIDATES[@]}"; do
+  src="${item%%|*}"
+  rel="${item##*|}"
+  dest="$TARGET_DIR/$rel"
+  
+  if [ -e "$dest" ]; then
+    CONFLICT_COUNT=$((CONFLICT_COUNT + 1))
+    echo "  [CONFLICT] Existing item will be backed up: $rel"
+  else
+    NEW_COUNT=$((NEW_COUNT + 1))
+    echo "  [NEW]      Fresh file will be installed: $rel"
   fi
-}
+done
+
+echo "--------------------------------------------------"
+echo "Manifest Summary: $CONFLICT_COUNT conflict(s) to back up, $NEW_COUNT new file(s) to create."
+echo "=================================================="
+echo ""
 
 if [ "$DRY_RUN" = true ]; then
-  echo "[DRY RUN MODE] Simulating installation into: $TARGET_DIR"
+  echo "[DRY-RUN] Simulating installation steps into: $TARGET_DIR"
 else
   echo "Installing Vibe Engineer Kit into: $TARGET_DIR"
 fi
 
-# 1. Back up and install AGENTS.md
-backup_if_exists "$TARGET_DIR/AGENTS.md" "AGENTS.md"
-if [ "$DRY_RUN" = true ]; then
-  echo "  [dry-run] Would copy AGENTS.md -> $TARGET_DIR/AGENTS.md"
-else
-  cp "$KIT_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md"
-fi
-
-# 2. Back up and install all 5 modular skills
-if [ "$DRY_RUN" != true ]; then
-  mkdir -p "$TARGET_DIR/.agents/skills"
-fi
-SKILLS="vps-quick-fix vps-full-stack-architect vps-security-hardening ui-craft-anti-slop docs-latex-pdf-studio"
-
-for skill in $SKILLS;
-do
-  backup_if_exists "$TARGET_DIR/.agents/skills/$skill" "skills/$skill"
-  if [ "$DRY_RUN" = true ]; then
-    echo "  [dry-run] Would copy skill $skill -> $TARGET_DIR/.agents/skills/$skill"
-  else
-    cp -R "$KIT_ROOT/.agents/skills/$skill" "$TARGET_DIR/.agents/skills/$skill"
+backup_if_exists() {
+  local src_file="$1"
+  local rel_path="$2"
+  local target_dest="$TARGET_DIR/$rel_path"
+  if [ -e "$target_dest" ]; then
+    if [ "$DRY_RUN" = true ]; 
+    then
+      echo "  [dry-run] Would back up existing '$rel_path' to $BACKUP_DIR/$rel_path"
+    else
+      mkdir -p "$BACKUP_DIR/$(dirname "$rel_path")"
+      mv "$target_dest" "$BACKUP_DIR/$rel_path"
+      BACKED_UP=true
+      echo "  [backed up] Existing '$rel_path' safely moved to $BACKUP_DIR/$rel_path"
+    fi
   fi
+}
+
+install_item() {
+  local src_file="$1"
+  local rel_path="$2"
+  local target_dest="$TARGET_DIR/$rel_path"
+  
+  backup_if_exists "$src_file" "$rel_path"
+  
+  if [ "$DRY_RUN" = true ]; then
+    echo "  [dry-run] Would install '$rel_path' from $(basename "$src_file")"
+  else
+    mkdir -p "$(dirname "$target_dest")"
+    cp "$src_file" "$target_dest"
+    echo "  [installed] '$rel_path'"
+  fi
+}
+
+# Execute installation across all candidate items
+for item in "${CANDIDATES[@]}"; do
+  src="${item%%|*}"
+  rel="${item##*|}"
+  install_item "$src" "$rel"
 done
 
-# 3. Back up and sync optional cursor-rules/ if present in kit root
-if [ -d "$KIT_ROOT/cursor-rules" ]; then
-  if [ "$DRY_RUN" != true ]; then
-    mkdir -p "$TARGET_DIR/.cursor/rules"
-  fi
-  for rule_file in "$KIT_ROOT/cursor-rules"/*;
-  do
-    if [ -f "$rule_file" ]; then
-      fname="$(basename "$rule_file")"
-      backup_if_exists "$TARGET_DIR/.cursor/rules/$fname" ".cursor/rules/$fname"
-      if [ "$DRY_RUN" = true ]; then
-        echo "  [dry-run] Would copy rule $fname -> $TARGET_DIR/.cursor/rules/$fname"
-      else
-        cp "$rule_file" "$TARGET_DIR/.cursor/rules/$fname"
-      fi
-    fi
-  done
-fi
-
-# 4. Optional templates synchronization
-if [ "$WITH_TEMPLATES" = true ] && [ -d "$KIT_ROOT/templates" ]; then
-  for tpl in "$KIT_ROOT/templates"/*;
-  do
-    if [ -f "$tpl" ]; then
-      tname="$(basename "$tpl")"
-      target_name="${tname//.template/}"
-      target_path="$TARGET_DIR/$target_name"
-      if [ ! -e "$target_path" ]; then
-        if [ "$DRY_RUN" = true ]; then
-          echo "  [dry-run] Would initialize template $tname -> $target_path"
-        else
-          cp "$tpl" "$target_path"
-          echo "  [initialized] Template created: $target_name"
-        fi
-      else
-        if [ "$DRY_RUN" = true ]; then
-          echo "  [dry-run] Would skip existing template target: $target_name"
-        else
-          echo "  [skipped] $target_name already exists; left untouched."
-        fi
-      fi
-    fi
-  done
-fi
-
+echo ""
+echo "=================================================="
 if [ "$DRY_RUN" = true ]; then
-  echo "[DRY RUN COMPLETE] No changes were made to $TARGET_DIR."
+  echo " DRY-RUN COMPLETED SUCCESSFULLY"
+  echo " No changes were made to $TARGET_DIR."
+  echo " Run without --dry-run to perform live installation."
 else
-  echo "Vibe Engineer Kit installation successfully completed!"
+  echo " INSTALLATION COMPLETED SUCCESSFULLY"
   if [ "$BACKED_UP" = true ]; then
-    echo "Previous workspace files were safely backed up to: $BACKUP_DIR"
+    echo " Existing files were safely backed up to:"
+    echo "   $BACKUP_DIR"
   fi
+  echo " Antigravity IDE and AGENTS.md workspace are ready."
 fi
+echo "=================================================="
